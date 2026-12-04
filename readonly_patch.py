@@ -132,15 +132,17 @@ if 'id="ux-demo-readonly-latest-guard"' not in s:
 
 s = s.replace(
     'data-build="2026-11-18-v6-195-public-synced"',
-    'data-build="2026-12-04-v6-197-public-current"',
+    'data-build="2026-12-04-v6-198-public-248"',
     1
 )
-if 'data-build="2026-12-04-v6-197-public-current"' not in s:
+if 'data-build="2026-12-04-v6-198-public-248"' not in s:
     raise SystemExit("ERROR: no se ha actualizado el build público")
 if 'ux-public-metas-solutions-v6197' not in s or 'UX-META-005' not in s:
     raise SystemExit("ERROR: no se ha inyectado la capa Metabuscadores/Figma")
+if any(token not in s for token in ['UX-META-006','UX-META-007','UX-META-008','IR-1795431300000-IR-3']):
+    raise SystemExit("ERROR: faltan los 3 hallazgos nuevos de Metabuscadores")
 
 ROOT.mkdir(parents=True, exist_ok=True)
 TARGET.write_text(s, encoding="utf-8")
 print("UX Intelligence public snapshot installed")
-print("v6-197 · 245 registros · 45 documentos · 17 relaciones Meta/Figma · read-only · consulta completa + exportaciones Explorar")
+print("v6-198 · 248 registros · 46 documentos · 44 Metabuscadores · read-only · consulta completa + exportaciones Explorar")
