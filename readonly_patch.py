@@ -1,13 +1,17 @@
 from pathlib import Path
 
 SOURCE = Path("latest_public_source.html")
+METAS_PATCH = Path("metas_solutions_public.js")
 ROOT = Path("app/ux-intelligence-demo-exact")
 TARGET = ROOT / "index.html"
 
 if not SOURCE.exists():
     raise SystemExit("ERROR: falta latest_public_source.html")
+if not METAS_PATCH.exists():
+    raise SystemExit("ERROR: falta metas_solutions_public.js")
 
 s = SOURCE.read_text(encoding="utf-8")
+metas_patch_js = METAS_PATCH.read_text(encoding="utf-8")
 required = [
     'data-build="2026-11-18-v6-195-public-synced"',
     'const publicDemoRows=',
@@ -51,12 +55,52 @@ readonly_css = r'''
 #taxonomy-manager-v2-confirm-action,#delete-modal,[data-delete-confirm],
 #storage-save-status{display:none!important}
 #uxs-export,#uxs-export-cro{display:inline-flex!important}
-[data-download-insight-register],[data-doc-download-direct],[data-doc-action="open"]{display:none!important}
+[data-download-insight-register],[data-doc-download-direct]{display:none!important}
 @media(max-width:820px){.ux-demo-readonly-badge{display:none}}
 </style>
 '''
+# ux-public-cro-order-v6197
+old_cro_cols = """    const cols=[
+      ['Iniciativa','initiative'],['Producto','product'],['Funnel','funnel'],['Minifunnel','minifunnel'],['Componente','component'],
+      ['Fecha de incorporación','incorporationDateDisplay'],
+      ['Dispositivo','device'],['Tipo de registro','recordType'],['Insight / hallazgo','insight'],['Evidencia','evidence'],
+      ['Posible respuesta UX','recommendation'],['Impacto UX','impactUx'],['Tipo de análisis','origin'],['Dimensión','uxLine'],
+      ['ID solución UX','solutionId'],['Solución UX propuesta','solutionUx'],['Por qué se plantea','designRationale'],
+      ['Estado de la solución','solutionStatus'],['Diseño / referencia','designRef']
+    ].map(([label,key])=>({label,key}));"""
+new_cro_cols = """    // Orden narrativo aprobado 20-11-2026; aplica a TODAS las descargas CRO.
+    const cols=[
+      ['Iniciativa','initiative'],
+      ['Producto','product'],
+      ['Funnel','funnel'],
+      ['Minifunnel','minifunnel'],
+      ['Componente','component'],
+      ['Dispositivo','device'],
+      ['Tipo de análisis','origin'],
+      ['Tipo de registro','recordType'],
+      ['Dimensión','uxLine'],
+      ['Insight / hallazgo','insight'],
+      ['Evidencia','evidence'],
+      ['Impacto UX','impactUx'],
+      ['Posible respuesta UX','recommendation'],
+      ['Solución UX propuesta','solutionUx'],
+      ['Por qué se plantea','designRationale'],
+      ['Diseño / referencia','designRef'],
+      ['Estado de la solución','solutionStatus'],
+      ['ID solución UX','solutionId'],
+      ['Fecha de incorporación','incorporationDateDisplay']
+    ].map(([label,key])=>({label,key}));"""
+if old_cro_cols not in s:
+    raise SystemExit("ERROR: no se encuentra el bloque CRO esperado")
+s = s.replace(old_cro_cols, new_cro_cols, 1)
+
 if 'id="ux-demo-readonly-latest"' not in s:
     s = s.replace('</head>', readonly_css + '\n</head>', 1)
+
+# ux-public-metas-v6197
+metas_script = '<script id="ux-public-metas-solutions-v6197">\n' + metas_patch_js + '\n</script>'
+if 'id="ux-public-metas-solutions-v6197"' not in s:
+    s = s.replace('</body>', metas_script + '\n</body>', 1)
 
 readonly_js = r'''
 <script id="ux-demo-readonly-latest-guard">
@@ -71,7 +115,7 @@ readonly_js = r'''
     '[data-taxonomy-term-create]','[data-taxonomy-manager-v2-edit]','[data-taxonomy-manager-v2-merge]',
     '[data-taxonomy-manager-v2-delete]','[data-taxonomy-edit]','[data-taxonomy-delete]',
     '[data-propose-taxonomy]','[data-source-update]','[data-confirm-source-update]',
-    '[data-delete-confirm]','[data-download-insight-register]','[data-doc-download-direct]','[data-doc-action="open"]','#import-workspace-confirm','#taxonomy-manager-v2-edit-action',
+    '[data-delete-confirm]','[data-download-insight-register]','[data-doc-download-direct]','#import-workspace-confirm','#taxonomy-manager-v2-edit-action',
     '#taxonomy-manager-v2-merge-action','#taxonomy-manager-v2-confirm-action'
   ];
   document.addEventListener('click', e => {
@@ -87,12 +131,16 @@ if 'id="ux-demo-readonly-latest-guard"' not in s:
     s = s.replace('</body>', readonly_js + '\n</body>', 1)
 
 s = s.replace(
-    'data-build="2026-11-17-v6-192-excel-sync"',
     'data-build="2026-11-18-v6-195-public-synced"',
+    'data-build="2026-12-04-v6-197-public-current"',
     1
 )
+if 'data-build="2026-12-04-v6-197-public-current"' not in s:
+    raise SystemExit("ERROR: no se ha actualizado el build público")
+if 'ux-public-metas-solutions-v6197' not in s or 'UX-META-005' not in s:
+    raise SystemExit("ERROR: no se ha inyectado la capa Metabuscadores/Figma")
 
 ROOT.mkdir(parents=True, exist_ok=True)
 TARGET.write_text(s, encoding="utf-8")
 print("UX Intelligence public snapshot installed")
-print("v6-195 · 245 registros · 45 documentos · read-only · solo exportaciones de Explorar")
+print("v6-197 · 245 registros · 45 documentos · 17 relaciones Meta/Figma · read-only · consulta completa + exportaciones Explorar")
