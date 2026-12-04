@@ -13717,7 +13717,15 @@ return out;
       ['ID solución UX','solutionId'],['Solución UX propuesta','solutionUx'],['Por qué se plantea','designRationale'],
       ['Estado de la solución','solutionStatus'],['Diseño / referencia','designRef']
     ].map(([label,key])=>({label,key}));
-    const bytes=croXlsxBuild(filtered,cols);
+    // Normalización exclusiva de la salida CRO. No modifica la base ni el estado de UX Intel.
+    const croRows=filtered.map(record=>{
+      const row={...record};
+      if(String(row.initiative||'').trim()==='Suma Frequent Flyer')row.initiative='SUMA Frequent Flyer';
+      if(String(row.insight||'').trim()==='Una mejora voluntaria de tarifa en Shopping Cart es una oportunidad por explorar con usuarios de metabuscadores.')
+        row.insight='Mejora voluntaria de tarifa en Shopping Cart para usuarios procedentes de metabuscadores';
+      return row;
+    });
+    const bytes=croXlsxBuild(croRows,cols);
     const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download='UX_Intelligence_CRO_resultados_filtrados.xlsx';link.click();
