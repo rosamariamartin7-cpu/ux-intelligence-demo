@@ -230,27 +230,45 @@ for rid,entry in _meta.items():
         entry[k]=c[k]
 _meta[_new_id]={k:_snapshot[_new_id][k] for k in ("insight","solutionId","solutionUx","designRationale","designRef","solutionStatus","solutionRelation")}
 _put_const("PATCHES",_meta,_m)
-_runtime = r'''<script id="ux-public-sync-20261210">
+_runtime = r'''<script id="ux-public-sync-20261210-parity">
 (() => {
  const snapshot=__SNAPSHOT__;
  const split=v=>String(v??'').split(' · ').map(x=>x.trim()).filter(Boolean);
  globalThis.__uxPublicSnapshot=snapshot;
+ // Preserve original IDs and all canonical fields even when the legacy
+ // loader falls back to synthetic document-index IDs.
+ const key=(doc,title)=>JSON.stringify([String(doc??''),String(title??'').trim()]);
+ const byDocTitle=new Map(Object.values(snapshot).map(row=>[key(row.docId,row.insight),row]));
+ const resolve=record=>snapshot[record?.id]||byDocTitle.get(key(record?.docId||record?.documentId,record?.insight));
+ globalThis.__uxPublicResolveRecord=resolve;
+ const relations=__RELATIONS__;
  globalThis.__uxPublicSyncRecord=record=>{
-  const row=snapshot[record?.id];
+  const row=resolve(record);
   if(!row)return record;
-  const {screen,element,sourceRecordType,sourceAnalysisType,sourceRegion,legacyDimension,dimensionPrimary,dimensionSecondary,...current}=row;
   const components=split(row.component);
-  return {...record,...current,components,component:components[0]||'',initiatives:split(row.initiatives),uxLines:split(row.uxLine),origins:split(row.origin),analysisType:row.origin};
+  return {...record,...row,components,component:components[0]||'',initiatives:split(row.initiatives),uxLines:split(row.uxLine),origins:split(row.origin),analysisType:row.origin,relatedInsightIds:relations[row.id]||record?.relatedInsightIds||[]};
+ };
+ globalThis.__uxPublicSyncRecords=records=>{
+  const projected=records.map(globalThis.__uxPublicSyncRecord);
+  const seen=new Set(projected.map(r=>r.id));
+  if(projected.length===Object.keys(snapshot).length&&seen.size===projected.length&&projected.every(r=>Object.prototype.hasOwnProperty.call(snapshot,r.id)))return projected;
+  // The consultation snapshot is authoritative and immutable. Never drop
+  // validated records because the old loader omitted or duplicated a row.
+  const legacy=new Map(projected.map(r=>[r.id,r]));
+  return Object.values(snapshot).map(row=>globalThis.__uxPublicSyncRecord(legacy.get(row.id)||row));
  };
 })();
-</script>'''.replace("__SNAPSHOT__",_js(_snapshot))
+</script>'''.replace("__SNAPSHOT__",_js(_snapshot)).replace("__RELATIONS__",_js(_sync["rel"]))
 s=s.replace("</head>",_runtime+"\n</head>",1)
+_fallback_id="id:`${doc.id||'DOC'}-${index}`,"
+assert s.count(_fallback_id)==1
+s=s.replace(_fallback_id,"id:row.id?(String(row.id).startsWith(doc.id+'-')?String(row.id):doc.id+'-'+row.id):`${doc.id||'DOC'}-${index}`,",1)
 _needle="normalizedRecords().map(record=>withSolutionMeta(globalThis.UXGovernedTaxonomy?.normalizeRecord?.(record)||record))"
 assert s.count(_needle)==2
-s=s.replace(_needle,_needle+".map(record=>globalThis.__uxPublicSyncRecord(record))")
+s=s.replace(_needle,"globalThis.__uxPublicSyncRecords("+_needle+")")
 _needle="function fullExportValue(record,key){"
 assert s.count(_needle)==1
-s=s.replace(_needle,_needle+"\n const synced=globalThis.__uxPublicSnapshot?.[record?.id];\n if(synced&&Object.prototype.hasOwnProperty.call(synced,key))return synced[key];")
+s=s.replace(_needle,_needle+"\n const synced=globalThis.__uxPublicResolveRecord(record);\n if(synced&&Object.prototype.hasOwnProperty.call(synced,key))return synced[key];")
 _needle="const widths=[18,14,18,18,24,18,16,18,55,60,50,13,22,30,16,60,65,20,20];"
 assert s.count(_needle)==1
 s=s.replace(_needle,"const widths=[19,17,20,18,26,20,22,20,31,67,66,17,63,69,71,32,23,20,23];")
@@ -272,7 +290,7 @@ _old_drawer="${figma?`<a class=\"action-button ux-figma-link\" href=\"${escapeHt
 _new_drawer="${figma?(['UX-META-002','UX-META-009'].includes(record.solutionId)&&figma.split(/\\r?\\n/).filter(Boolean).length===2?figma.split(/\\r?\\n/).filter(Boolean).map((url,index)=>`<a class=\"action-button ux-figma-link\" href=\"${escapeHtml(url.trim())}\" target=\"_blank\" rel=\"noopener noreferrer\">Ver diseño ${index===0?'Desktop':'Mobile'} en Figma <span aria-hidden=\"true\">↗</span></a>`).join(' '):`<a class=\"action-button ux-figma-link\" href=\"${escapeHtml(figma)}\" target=\"_blank\" rel=\"noopener noreferrer\">Ver diseño en Figma <span aria-hidden=\"true\">↗</span></a>`):''}"
 assert s.count(_old_drawer)==1
 s=s.replace(_old_drawer,_new_drawer,1)
-s=s.replace('data-build="2026-12-04-v6-199-insight-titles"','data-build="2026-12-10-v6-200-public-synced"')
+s=s.replace('data-build="2026-12-04-v6-199-insight-titles"','data-build="2026-12-10-v6-201-public-export-parity"')
 print("Validated 249 records, 46 documents, 17 learnings, 21 Meta design links")
 
 ROOT.mkdir(parents=True, exist_ok=True)
